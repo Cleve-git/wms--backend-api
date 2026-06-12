@@ -1,0 +1,56 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Product {
+  id          String      @id @default(uuid())
+  sku         String      @unique // Stock Keeping Unit (Barcode)
+  name        String
+  description String?
+  price       Decimal     @db.Decimal(10, 2)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relasi: Satu produk bisa tersebar di banyak lokasi/gudang
+  inventories Inventory[]
+}
+
+// 2. Tabel Gudang (Lokasi Fisik)
+model Warehouse {
+  id          String      @id @default(uuid())
+  name        String      @unique // Misal: "Gudang Utama Jakarta"
+  location    String      // Alamat gudang
+  createdAt   DateTime    @default(now())
+
+  // Relasi: Satu gudang bisa menampung banyak inventaris barang
+  inventories Inventory[]
+}
+
+// 3. Tabel Inventaris (Stok Fisik di Lapangan)
+model Inventory {
+  id          String    @id @default(uuid())
+  
+  // Menghubungkan ke tabel Product
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  
+  // Menghubungkan ke tabel Warehouse
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  
+  // Posisi spesifik barang di dalam gudang
+  binLocation String    // Misal: "Rak-A-12"
+  
+  // Manajemen Stok
+  physicalQty Int       @default(0) // Jumlah barang asli di rak
+  bookedQty   Int       @default(0) // Jumlah barang yang sudah dipesan pembeli tapi belum dikemas
+  
+  updatedAt   DateTime  @updatedAt
+
+  // Mencegah ada duplikasi produk di rak yang sama di gudang yang sama
+  @@unique([productId, warehouseId, binLocation])
+}
